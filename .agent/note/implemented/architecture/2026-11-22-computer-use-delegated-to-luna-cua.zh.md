@@ -10,7 +10,7 @@ LivingFairy 要让 bot 读桌面、点击、输入、截图。这些执行原语
 
 ## 决策
 
-`computerUse` 开启时，LivingFairy 将 `@lunacua/core/chatluna` 注册为 Cordis 子插件，复用子插件的配置 Schema 转发 `computer`。子插件等待宿主的 `tools` 和 `permissions` 服务就绪，负责 `computer_run` 工具、应用审批请求、回合会话及 `lunacua/dispatch` 事件。
+`computerUse` 开启时，LivingFairy 将 `@lunacua/core/chatluna` 注册为 Cordis 子插件，复用子插件的配置 Schema 转发 `computer`。子插件等待宿主的 `tools` 和 `permissions` 服务就绪，负责 `computer_run` 工具、回合会话及 `lunacua/dispatch` 事件。ChatLuna 通过 `tool:computer_run` 统一授权，每次调用内的应用操作无需另行审批。
 
 ## 考虑过的方案
 

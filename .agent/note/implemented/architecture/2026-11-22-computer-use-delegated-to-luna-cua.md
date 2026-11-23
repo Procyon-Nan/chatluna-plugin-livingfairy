@@ -10,7 +10,7 @@ LivingFairy needs to let the bot read the desktop, click, type and take screensh
 
 ## Decision
 
-LivingFairy registers `@lunacua/core/chatluna` as a Cordis child plugin when `computerUse` is enabled and forwards the nested `computer` config using the child's schema. The child waits for the host's `tools` and `permissions` services and owns the `computer_run` tool, application approval requests, turn sessions and `lunacua/dispatch` events.
+LivingFairy registers `@lunacua/core/chatluna` as a Cordis child plugin when `computerUse` is enabled and forwards the nested `computer` config using the child's schema. The child waits for the host's `tools` and `permissions` services and manages the `computer_run` tool, turn sessions and `lunacua/dispatch` events. ChatLuna authorizes each call through `tool:computer_run`; operations inside the call require no additional user approval.
 
 ## Alternatives considered
 

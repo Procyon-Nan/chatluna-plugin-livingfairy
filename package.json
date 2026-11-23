@@ -1,0 +1,55 @@
+{
+    "name": "chatluna-plugin-livingfairy",
+    "version": "0.0.1",
+    "publishConfig": {
+        "registry": "https://registry.npmjs.org/",
+        "access": "public"
+    },
+    "description": "LivingSystem 的 ChatLuna v2 插件 LivingFairy。",
+    "type": "module",
+    "engines": {
+        "node": ">=24.0.0"
+    },
+    "license": "AGPL-3.0-only",
+    "keywords": [
+        "chatluna-plugin"
+    ],
+    "main": "lib/index.js",
+    "types": "lib/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./lib/index.d.ts",
+            "default": "./lib/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "lib",
+        "README.md"
+    ],
+    "scripts": {
+        "dev": "tsc -p tsconfig.json --watch",
+        "build": "tsc -p tsconfig.json",
+        "clean": "node scripts/clean.mjs",
+        "test": "npm run build && node --test \"tests/**/*.test.mjs\"",
+        "pub": "npm run clean && npm run build && npm publish"
+    },
+    "dependencies": {
+        "@lunacua/core": "^0.1.0",
+        "schemastery": "^3.18.0"
+    },
+    "peerDependencies": {
+        "chatluna": "^2.0.0-alpha.0",
+        "cordis": "^4.0.0-rc.12"
+    },
+    "devDependencies": {
+        "cordis": "^4.0.0-rc.12",
+        "typescript": "7.0.2"
+    },
+    "cordis": {
+        "description": {
+            "zh": "LivingSystem 的 ChatLuna v2 插件 LivingFairy。",
+            "en": "LivingFairy, a ChatLuna v2 plugin for LivingSystem."
+        }
+    }
+}

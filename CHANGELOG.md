@@ -1,4 +1,6 @@
-## 2026-11-23 version:0.0.1
+## 2026-11-24 version:0.0.1
+
+- pending: 说明 `computer.mode` 的窗口与全桌面用法，并验证 LivingFairy 将所选模式传给子插件。默认窗口模式从应用目录匹配目标，选择 `desktop` 后提供整桌面截图与输入。
 
 - pending: 初始化 LivingFairy 独立插件工作区，提供 TypeScript 构建、监听、测试和发布脚本。
 - pending: 通过 Cordis 子插件注册 `@lunacua/core/chatluna` 的 `computer_run`，复用其配置结构，支持关闭电脑操作或禁用写入。

@@ -7,9 +7,19 @@ LivingFairy 是 LivingSystem 的 ChatLuna v2 插件，包名为 `chatluna-plugin
 | 键 | 用途 |
 | --- | --- |
 | `computerUse` | 默认开启；关闭后不注册 `computer_run`。 |
-| `computer.enableWrites` | 默认开启；关闭后仍可通过同一工具观察窗口，但不能激活窗口或发送输入。 |
+| `computer.mode` | Windows 操作模式。默认 `window`：先从应用目录匹配目标，有窗口就使用，没有就启动并刷新目录。选 `desktop`：按整桌面截图操作，包括桌面图标、开始菜单和任务栏。 |
+| `computer.enableWrites` | 默认开启；关闭后仍能观察，不能启动应用、激活窗口或发送输入。 |
 | `computer.binaryPath` | 指定本机 `lunacua-helper` 可执行文件。 |
 | `computer.requestTimeoutMs` | 指定单次 helper 请求的超时，单位毫秒。 |
+
+例如，要让 bot 从桌面双击启动器，再操作弹出的应用，将插件配置设为：
+
+```yaml
+computer:
+  mode: desktop
+```
+
+模式由实例管理员选择。每种模式仍注册同一个 `computer_run`，只提供该模式的接口与操作说明。窗口模式的 `win.observe()` 自动返回窗口截图；全桌面模式由脚本显式返回截图。
 
 Windows x64 的默认执行器来自 `@lunacua/win32-x64` 可选依赖；本地开发也可用 `LUNA_HELPER_BIN` 指向自编译的 helper。`computer.binaryPath` 优先。helper 在首次运行电脑工具时启动。
 

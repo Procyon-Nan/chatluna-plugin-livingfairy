@@ -10,13 +10,13 @@ LivingFairy needs to let the bot read the desktop, click, type and take screensh
 
 ## Decision
 
-LivingFairy registers `@lunacua/core/chatluna` as a Cordis child plugin when `computerUse` is enabled and forwards the nested `computer` config using the child's schema. The child waits for the host's `tools` and `permissions` services and manages the `computer_run` tool, turn sessions and `lunacua/dispatch` events. ChatLuna authorizes each call through `tool:computer_run`; operations inside the call require no additional user approval.
+LivingFairy delegates native desktop operations, the helper protocol and script execution to luna-cua. The first tool call opens a script cell through the public SDK in window or desktop mode. [ChatLuna integration](2026-11-28-chatluna-integration-in-livingfairy.md) covers tool registration, turns and permissions.
 
 ## Alternatives considered
 
 **Implement desktop control inside LivingFairy.** This would couple a native build and helper lifecycle to a plugin distributed as ESM, and require another implementation of the execution policy.
 
-**Call the adapter directly or wrap its tool.** Registering a child lets Cordis manage service injection and disposal. A second tool definition would duplicate the contract that luna-cua supplies to ChatLuna.
+**Call the adapter directly or wrap its tool.** Cordis manages service injection and disposal for a child plugin. Registering the child keeps one definition of the tool.
 
 **Publish a dependency on a local checkout.** A semver dependency lets consumers install the package from a registry; a local link is useful only in the development workspace.
 

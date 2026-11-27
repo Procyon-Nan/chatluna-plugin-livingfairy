@@ -35,12 +35,17 @@ LivingFairy 是 ChatLuna v2 的电脑操作与宠物插件，npm 包名为 `chat
 
 ```text
 livingfairy/
-├── src/index.ts         # Cordis 插件入口、服务依赖与配置声明
+├── src/index.ts         # Cordis 插件入口与总开关
+├── src/computer/
+│   ├── index.ts         # ChatLuna 工具、模式说明、授权、截图与回合事件
+│   └── turns.ts         # 按回合分配脚本会话、串行执行和清理
 ├── scripts/clean.mjs    # 清理服务端构建产物
 ├── tests/plugin.test.mjs # 通过包入口验证插件加载和卸载
+├── tests/computer-turn.test.mjs # 检查回合隔离、中断和截图输出
 ├── package.json         # 包入口、依赖、开发脚本与 npm 发布配置
 ├── tsconfig.json        # 服务端 TypeScript 编译与声明输出配置
 ├── .gitignore           # 忽略依赖、构建产物、凭据和本地数据
+├── THIRD-PARTY-NOTICES  # 源自 luna-cua 的适配代码的 MIT 许可声明
 ├── LICENSE              # AGPL-3.0-only 许可证
 ├── AGENTS.md            # 开发规范、代码结构与文档索引
 ├── README.md            # 插件介绍与本地开发说明
@@ -51,7 +56,8 @@ livingfairy/
     ├── implemented/
     │   ├── AGENTS.md     # 已实施决策的维护规则
     │   └── architecture/ # 包关系与运行时结构
-    │       ├── 2026-11-22-computer-use-delegated-to-luna-cua.md、.zh.md、.i18n.yaml  # 电脑操作能力交给 luna-cua
+    │       ├── 2026-11-22-computer-use-delegated-to-luna-cua.{md,zh.md,i18n.yaml} # 桌面执行依赖 luna-cua
+│       └── 2026-11-28-chatluna-integration-in-livingfairy.{md,zh.md,i18n.yaml} # 插件负责 ChatLuna 适配
     └── archived/AGENTS.md    # 历史记录的归档规则
 ```
 

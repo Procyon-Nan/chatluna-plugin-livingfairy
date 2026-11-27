@@ -10,13 +10,13 @@ LivingFairy 要让 bot 读桌面、点击、输入、截图。这些执行原语
 
 ## 决策
 
-`computerUse` 开启时，LivingFairy 将 `@lunacua/core/chatluna` 注册为 Cordis 子插件，复用子插件的配置 Schema 转发 `computer`。子插件等待宿主的 `tools` 和 `permissions` 服务就绪，负责 `computer_run` 工具、回合会话及 `lunacua/dispatch` 事件。ChatLuna 通过 `tool:computer_run` 统一授权，每次调用内的应用操作无需另行审批。
+LivingFairy 将原生桌面操作、helper 协议和脚本执行交给 luna-cua。首次工具调用创建脚本会话，插件通过公开的 SDK 使用窗口或全桌面模式。[ChatLuna 接入决策](2026-11-28-chatluna-integration-in-livingfairy.zh.md)说明工具注册、回合与权限的归属。
 
 ## 考虑过的方案
 
 **在 LivingFairy 内实现桌面控制。** 以 ESM 发布的插件需要同时维护原生构建、helper 生命周期和另一份执行策略。
 
-**直接调用适配器或包装工具。** 作为子插件注册时，Cordis 管理服务注入和卸载。重新定义工具会重复维护 luna-cua 已经提供给 ChatLuna 的契约。
+**直接调用适配器或包装工具。** Cordis 管理子插件的服务注入和卸载，注册子插件即可保持唯一的工具定义。
 
 **发布对本地检出的依赖。** 使用语义化版本能让用户从包注册表安装；本地链接仅用于开发工作区。
 

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Context, FiberState } from 'cordis'
-import * as computerUse from '@lunacua/core/chatluna'
 import * as fairy from 'chatluna-plugin-livingfairy'
 
 for (const [label, config, mode] of [
@@ -14,14 +13,13 @@ for (const [label, config, mode] of [
         t.after(() => ctx.fiber.dispose())
         const tools = []
         ctx.provide('chatluna', {})
-        ctx.provide('tools', { define: ({ name }) => tools.push(name) })
+        ctx.provide('tools', { define: tool => tools.push(tool) })
         ctx.provide('permissions', { define() {} })
 
         const fiber = await ctx.plugin(fairy, config)
         assert.equal(fiber.state, FiberState.ACTIVE)
-        assert.deepEqual(tools, mode ? ['computer_run'] : [])
-        const children = Array.from(ctx.registry.get(computerUse)?.fibers ?? [])
-        assert.deepEqual(children.map(child => child.config.mode), mode ? [mode] : [])
+        assert.deepEqual(tools.map(tool => tool.name), mode ? ['computer_run'] : [])
+        if (mode) assert.match(tools[0].description, mode === 'window' ? /computer\.apps/ : /desktop\.get_screenshot/)
         await fiber.dispose()
         assert.equal(fiber.state, FiberState.DISPOSED)
     })

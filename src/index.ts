@@ -1,4 +1,4 @@
-import * as ComputerUse from '@lunacua/core/chatluna'
+import * as ComputerUse from './computer/index.js'
 import type { Context } from 'cordis'
 import Schema from 'schemastery'
 

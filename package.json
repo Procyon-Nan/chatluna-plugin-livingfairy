@@ -25,7 +25,8 @@
     },
     "files": [
         "lib",
-        "README.md"
+        "README.md",
+        "THIRD-PARTY-NOTICES"
     ],
     "scripts": {
         "dev": "tsc -p tsconfig.json --watch",
@@ -35,10 +36,13 @@
         "pub": "npm run clean && npm run build && npm publish"
     },
     "dependencies": {
-        "@lunacua/core": "^0.1.0",
+        "@lunacua/core": "^0.2.0",
         "schemastery": "^3.18.0"
     },
     "peerDependencies": {
+        "@chatluna/agent": "^2.0.0-alpha.0",
+        "@chatluna/schema": "^2.0.0-alpha.0",
+        "@chatluna/tool": "^2.0.0-alpha.0",
         "chatluna": "^2.0.0-alpha.0",
         "cordis": "^4.0.0-rc.12"
     },

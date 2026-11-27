@@ -1,5 +1,6 @@
-## 2026-11-24 version:0.0.1
+## 2026-11-28 version:0.0.1
 
+- pending: 插件通过 `@lunacua/core/runtime` 执行桌面脚本，自行管理 ChatLuna 工具、权限、回合和截图输出，保留原有工具名称与配置。
 - pending: 说明 `computer.mode` 的窗口与全桌面用法，并验证 LivingFairy 将所选模式传给子插件。默认窗口模式从应用目录匹配目标，选择 `desktop` 后提供整桌面截图与输入。
 
 - pending: 初始化 LivingFairy 独立插件工作区，提供 TypeScript 构建、监听、测试和发布脚本。

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { apply } from '../lib/computer/index.js'
 import { DesktopCell } from '@lunacua/core/runtime'
 
-function fixture(t, open, config = {}) {
+function fixture(t, open, config = {}, store = async buffer => ({ id: 'screenshot', size: buffer.length })) {
   const hooks = new Map(), tools = []
   let dispose
   t.mock.method(DesktopCell, 'open', open)
@@ -11,6 +11,7 @@ function fixture(t, open, config = {}) {
     logger: { warn: (...args) => assert.fail(args.join(' ')) },
     on: (name, hook) => hooks.set(name, hook),
     tools: { define: tool => tools.push(tool) },
+    chatluna_storage: { createTempFile: store },
     effect: setup => { dispose = setup() },
   }, config)
   assert.deepEqual(tools.map(t => t.name), ['computer_run'])
@@ -28,13 +29,15 @@ for (const mode of ['window', 'desktop']) {
   test(mode + ' exposes only its own instructions and forwards its mode to the cell', async t => {
     const f = fixture(t, async config => {
       assert.equal(config.mode, mode)
+      assert.equal(config.cursorStyle, mode === 'desktop' ? 'highlight' : 'hidden')
       return { async run() { return {content:[]} }, async close() {} }
-    }, mode === 'window' ? {} : {mode})
+    }, mode === 'desktop' ? {} : {mode, cursorStyle: 'hidden'})
     const [visible, hidden] = mode === 'window'
       ? [/computer\.apps\(\)/, /desktop\.get_screenshot/]
       : [/desktop\.get_screenshot/, /computer\.(?:apps|windows)/]
     assert.match(f.tool.description, visible)
     assert.doesNotMatch(f.tool.description, hidden)
+    assert.equal(f.tool.description.includes('small red arrow'), mode === 'desktop')
     await f.begin(1)
     await f.run(1, 'show(1)')
   })
@@ -44,7 +47,7 @@ test('real agent/turn identity owns one cell; render.result delivers a file bloc
   const image = { type: 'image', mediaType: 'image/png', data: 'AA==' }
   let opened = 0, closed = 0
   const f = fixture(t, async (config, key) => {
-    assert.equal(config.enableWrites, false)
+    assert.equal(config.enableWrites, true)
     assert.equal(config.acceptDefaultApproval, true)
     assert.equal(key, 'foo:bar:1')
     opened++
@@ -56,7 +59,7 @@ test('real agent/turn identity owns one cell; render.result delivers a file bloc
       },
       async close() { closed++ },
     }
-  }, { enableWrites: false })
+  })
   assert.deepEqual(f.tool.permission(), { name:'tool:computer_run', risk:'dangerous' })
   await assert.rejects(f.run(1, 'old'), /active ChatLuna/)
   await f.begin(1)
@@ -67,7 +70,10 @@ test('real agent/turn identity owns one cell; render.result delivers a file bloc
   const view = f.tool.render.result({}, JSON.parse(JSON.stringify(result)))
   assert.deepEqual(view.content, result.content)
   assert.deepEqual(result.content, [{ type: 'text', text: 'first/next' }, {
-    type: 'file', mediaType: 'image/png', data: { type: 'data', data: 'AA==' },
+    type: 'text', text: 'Screenshot 1: storage://screenshot',
+  }, {
+    type: 'file', mediaType: 'image/png', data: { type: 'reference', reference: 'storage://screenshot' },
+    fileSize: 1,
     providerOptions: { openai: { imageDetail: 'original' } },
   }])
   f.hooks.get('chatluna/agent-turn')({ agent: f.agent })
@@ -75,6 +81,35 @@ test('real agent/turn identity owns one cell; render.result delivers a file bloc
   assert.equal(opened, 1)
   assert.equal(closed, 1)
   await assert.rejects(f.run(1, 'late'), /active ChatLuna/)
+})
+
+test('screenshots keep their bytes, order and precision with one address per image', async t => {
+  const images = [
+    { type: 'image', mediaType: 'image/png', data: 'AAECAw==' },
+    { type: 'image', mediaType: 'image/jpeg', data: 'BAUGBw==' },
+  ]
+  const stored = []
+  const f = fixture(t, async () => ({
+    async run() { return { content: [images[0], { type: 'text', text: 'click: sent' }, images[1]] } },
+    async close() {},
+  }), {}, async (buffer, filename, options) => {
+    stored.push({ buffer, filename, options })
+    return { id: `image-${stored.length}`, size: buffer.length }
+  })
+  await f.begin(1)
+  const result = await f.run(1, 'screenshots')
+  assert.equal(result.content[2].text, 'click: sent')
+  for (let i = 0; i < images.length; i++) {
+    assert.deepEqual(stored[i].buffer, Buffer.from(images[i].data, 'base64'))
+    assert.equal(stored[i].options.mimeType, images[i].mediaType)
+    const [label, file] = result.content.slice(i * 3, i * 3 + 2)
+    assert.equal(label.text, `Screenshot ${i + 1}: storage://image-${i + 1}`)
+    assert.deepEqual(file.data, { type: 'reference', reference: `storage://image-${i + 1}` })
+    assert.equal(file.mediaType, images[i].mediaType)
+    assert.equal(file.fileSize, stored[i].buffer.length)
+    assert.equal(file.providerOptions.openai.imageDetail, 'original')
+  }
+  assert.deepEqual(stored.map(file => file.filename), ['screenshot-1.png', 'screenshot-2.jpeg'])
 })
 
 test('same turn serializes; competitors receive desktop_busy through the end of cleanup', async t => {

@@ -1,5 +1,7 @@
 import type {} from '@chatluna/agent'
+import type { ChatBlock } from '@chatluna/message'
 import { Schema as ToolSchema } from '@chatluna/schema'
+import type {} from '@chatluna/storage-files'
 import type {} from '@chatluna/tool'
 import type { Context } from 'cordis'
 import Schema from 'schemastery'
@@ -9,7 +11,7 @@ import { DesktopCell, type CellResult, type DesktopCellOptions } from '@lunacua/
 import { DesktopTurns } from './turns.js'
 
 export const name = 'livingfairy-computer'
-export const inject = ['tools', 'permissions'] as const
+export const inject = ['tools', 'permissions', 'chatluna_storage'] as const
 
 declare module 'cordis' {
   interface Events {
@@ -17,17 +19,16 @@ declare module 'cordis' {
   }
 }
 
-type ComputerConfig = Pick<DesktopCellOptions, 'mode' | 'binaryPath' | 'requestTimeoutMs' | 'enableWrites' | 'cursorStyle'>
+type ComputerConfig = Pick<DesktopCellOptions, 'mode' | 'requestTimeoutMs' | 'cursorStyle'>
+const defaults = { mode: 'desktop', cursorStyle: 'highlight' } as const
 
 export const Config: Schema<ComputerConfig> = Schema.object({
-  mode: Schema.union(['window', 'desktop'] as const).default('window').description('Windows 操作模式：按窗口操作，或使用整桌面截图与键鼠。'),
-  binaryPath: Schema.string().description('本机 lunacua-helper 可执行文件的路径。'),
-  enableWrites: Schema.boolean().default(true).description('允许启动应用、激活窗口及发送输入。'),
+  mode: Schema.union(['window', 'desktop'] as const).default(defaults.mode).description('Windows 操作模式：按窗口操作，或使用整桌面截图与键鼠。'),
   cursorStyle: Schema.union<Schema<CursorStyle>>([
     Schema.const<CursorStyle>('hidden').description('隐藏'),
     Schema.const<CursorStyle>('system').description('系统光标'),
     Schema.const<CursorStyle>('highlight').description('醒目标记'),
-  ]).default('hidden').description('模型截图中的光标样式，对窗口和全桌面模式均生效。醒目标记突出实际指针位置。'),
+  ]).default(defaults.cursorStyle).description('模型截图中的光标样式，对窗口和全桌面模式均生效。醒目标记突出实际指针位置。'),
   requestTimeoutMs: Schema.natural().description('单次 helper 协议请求的超时，单位毫秒。'),
 })
 
@@ -50,24 +51,45 @@ const guidance = {
   ],
 }
 
-function toToolResult(result: CellResult) {
-  return {
-    content: result.content.map(block => block.type === 'text' ? block : {
-      type: 'file' as const,
-      mediaType: block.mediaType,
-      data: { type: 'data' as const, data: block.data },
-      providerOptions: { openai: { imageDetail: 'original' } },
-    }),
+async function toToolResult(ctx: Context, result: CellResult) {
+  const content: ChatBlock[] = []
+  let screenshot = 0
+  for (const block of result.content) {
+    if (block.type === 'text') {
+      content.push(block)
+      continue
+    }
+    screenshot++
+    const stored = await ctx.chatluna_storage.createTempFile(
+      Buffer.from(block.data, 'base64'),
+      `screenshot-${screenshot}.${block.mediaType.split('/')[1]}`,
+      { mimeType: block.mediaType },
+    )
+    const address = `storage://${stored.id}`
+    content.push(
+      { type: 'text', text: `Screenshot ${screenshot}: ${address}` },
+      {
+        type: 'file',
+        mediaType: block.mediaType,
+        data: { type: 'reference', reference: address },
+        fileSize: stored.size,
+        providerOptions: { openai: { imageDetail: 'original' } },
+      },
+    )
   }
+  return { content }
 }
 
 export function apply(ctx: Context, config: ComputerConfig = {}) {
-  const mode = config.mode ?? 'window'
+  const mode = config.mode ?? defaults.mode
+  const cursorStyle = config.cursorStyle ?? defaults.cursorStyle
   const report = (error: unknown) => ctx.logger.warn('Desktop cleanup failed: %s', error)
   const turns = new DesktopTurns(
     (key, signal, onStop) => DesktopCell.open({
-      ...config,
       mode,
+      cursorStyle,
+      requestTimeoutMs: config.requestTimeoutMs,
+      enableWrites: true,
       acceptDefaultApproval: true,
       onStop,
       onDispatch: event => ctx.emit('lunacua/dispatch', event),
@@ -86,16 +108,17 @@ export function apply(ctx: Context, config: ComputerConfig = {}) {
     description: [
       'Run JavaScript for local computer interaction. Bindings persist across calls in this turn. Use nodeRepl.write(value) for text output.',
       ...guidance[mode],
-      ...(config.cursorStyle === 'highlight' ? [
+      'Each screenshot has a numbered storage:// address immediately before its image. To share it, use that exact address in your normal ChatLuna reply: <message><img src="storage://returned-id"/></message>. Capture again for a current screenshot; reuse the address for an earlier one. Send selected screenshots when requested or useful to the reply. Routine observations stay in tool results. Creating an address stores the image; sending happens through the chat reply. If acting as a subagent, return the address to the parent agent for its reply.',
+      ...(cursorStyle === 'highlight' ? [
         'Your stationary pointer appears as a small red arrow pointing up-left, with a solid black outline and blue glow. Only its upper-left tip marks the click position. Click the center of the visible target directly in screenshot pixels; the arrow body or glow can overlap an icon even when the tip is outside it.',
       ] : []),
     ].join('\n'),
     args: ToolSchema.args({ code: ToolSchema.string().required().description('JavaScript desktop cell') }),
     traits: { effect: 'exec', parallel: false, background: false, cancel: 'settle' },
     permission: () => ({ name: 'tool:computer_run', risk: 'dangerous' }),
-    run: async ({ code }, call) => toToolResult(await turns.run(call, code)),
+    run: async ({ code }, call) => toToolResult(ctx, await turns.run(call, code)),
     render: {
-      result: (_args, value) => ({ kind: 'generic', content: (value as ReturnType<typeof toToolResult>).content }),
+      result: (_args, value) => ({ kind: 'generic', content: (value as unknown as Awaited<ReturnType<typeof toToolResult>>).content }),
     },
   })
 }

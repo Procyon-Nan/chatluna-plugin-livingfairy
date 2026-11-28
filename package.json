@@ -5,7 +5,7 @@
         "registry": "https://registry.npmjs.org/",
         "access": "public"
     },
-    "description": "LivingSystem 的 ChatLuna v2 插件 LivingFairy。",
+    "description": "LivingSystem 生态下构筑的 computer use 插件，为 bot 在自身运行的实例上提供观察桌面、操作应用的能力。",
     "type": "module",
     "engines": {
         "node": ">=24.0.0"
@@ -41,7 +41,9 @@
     },
     "peerDependencies": {
         "@chatluna/agent": "^2.0.0-alpha.0",
+        "@chatluna/message": "^2.0.0-alpha.0",
         "@chatluna/schema": "^2.0.0-alpha.0",
+        "@chatluna/storage-files": "^2.0.0-alpha.0",
         "@chatluna/tool": "^2.0.0-alpha.0",
         "chatluna": "^2.0.0-alpha.0",
         "cordis": "^4.0.0-rc.12"
@@ -52,8 +54,8 @@
     },
     "cordis": {
         "description": {
-            "zh": "LivingSystem 的 ChatLuna v2 插件 LivingFairy。",
-            "en": "LivingFairy, a ChatLuna v2 plugin for LivingSystem."
+            "zh": "LivingSystem 生态下构筑的 computer use 插件，为 bot 在自身运行的实例上提供观察桌面、操作应用的能力。",
+            "en": "A computer use plugin in the LivingSystem ecosystem that lets your bot view the desktop and interact with applications on the machine hosting its instance."
         }
     }
 }

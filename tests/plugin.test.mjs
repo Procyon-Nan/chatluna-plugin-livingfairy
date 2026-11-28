@@ -4,8 +4,8 @@ import { Context, FiberState } from 'cordis'
 import * as fairy from 'chatluna-plugin-livingfairy'
 
 for (const [label, config, mode] of [
-    ['默认按窗口操作', {}, 'window'],
-    ['按整桌面操作', { computer: { mode: 'desktop' } }, 'desktop'],
+    ['默认按整桌面操作', {}, 'desktop'],
+    ['按窗口操作', { computer: { mode: 'window' } }, 'window'],
     ['关闭电脑操作', { computerUse: false }, null]
 ]) {
     test(label, async (t) => {
@@ -15,11 +15,15 @@ for (const [label, config, mode] of [
         ctx.provide('chatluna', {})
         ctx.provide('tools', { define: tool => tools.push(tool) })
         ctx.provide('permissions', { define() {} })
+        ctx.provide('chatluna_storage', {})
 
         const fiber = await ctx.plugin(fairy, config)
         assert.equal(fiber.state, FiberState.ACTIVE)
         assert.deepEqual(tools.map(tool => tool.name), mode ? ['computer_run'] : [])
-        if (mode) assert.match(tools[0].description, mode === 'window' ? /computer\.apps/ : /desktop\.get_screenshot/)
+        if (mode) {
+            assert.match(tools[0].description, mode === 'window' ? /computer\.apps/ : /desktop\.get_screenshot/)
+            assert.match(tools[0].description, /small red arrow/)
+        }
         await fiber.dispose()
         assert.equal(fiber.state, FiberState.DISPOSED)
     })

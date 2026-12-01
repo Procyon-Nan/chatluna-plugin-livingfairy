@@ -4,33 +4,18 @@ import { Schema as ToolSchema } from '@chatluna/schema'
 import type {} from '@chatluna/storage-files'
 import type {} from '@chatluna/tool'
 import type { Context } from 'cordis'
-import Schema from 'schemastery'
+import { agentRoutingSubject } from '@chatluna/routing'
+import type { ComputerSettings } from './routing.js'
 
-import type { CursorStyle, DispatchEvent } from '@lunacua/core'
-import { DesktopCell, type CellResult, type DesktopCellOptions } from '@lunacua/core/runtime'
+import type { DispatchEvent } from '@lunacua/core'
+import { DesktopCell, type CellResult } from '@lunacua/core/runtime'
 import { DesktopTurns } from './turns.js'
-
-export const name = 'livingfairy-computer'
-export const inject = ['tools', 'permissions', 'chatluna_storage'] as const
 
 declare module 'cordis' {
   interface Events {
     'lunacua/dispatch'(event: DispatchEvent): void
   }
 }
-
-type ComputerConfig = Pick<DesktopCellOptions, 'mode' | 'requestTimeoutMs' | 'cursorStyle'>
-const defaults = { mode: 'desktop', cursorStyle: 'highlight' } as const
-
-export const Config: Schema<ComputerConfig> = Schema.object({
-  mode: Schema.union(['window', 'desktop'] as const).default(defaults.mode).description('Windows 操作模式：按窗口操作，或使用整桌面截图与键鼠。'),
-  cursorStyle: Schema.union<Schema<CursorStyle>>([
-    Schema.const<CursorStyle>('hidden').description('隐藏'),
-    Schema.const<CursorStyle>('system').description('系统光标'),
-    Schema.const<CursorStyle>('highlight').description('醒目标记'),
-  ]).default(defaults.cursorStyle).description('模型截图中的光标样式，对窗口和全桌面模式均生效。醒目标记突出实际指针位置。'),
-  requestTimeoutMs: Schema.natural().description('单次 helper 协议请求的超时，单位毫秒。'),
-})
 
 const guidance = {
   window: [
@@ -80,15 +65,28 @@ async function toToolResult(ctx: Context, result: CellResult) {
   return { content }
 }
 
-export function apply(ctx: Context, config: ComputerConfig = {}) {
-  const mode = config.mode ?? defaults.mode
-  const cursorStyle = config.cursorStyle ?? defaults.cursorStyle
+const summary = 'Run JavaScript for local computer interaction. Bindings persist across calls in this turn. Use nodeRepl.write(value) for text output.'
+
+function describeComputer({ mode, cursorStyle }: ComputerSettings) {
+  return [
+    summary,
+    ...guidance[mode],
+    'Each screenshot has a numbered storage:// address immediately before its image. To share it, use that exact address in your normal ChatLuna reply: <message><img src="storage://returned-id"/></message>. Capture again for a current screenshot; reuse the address for an earlier one. Send selected screenshots when requested or useful to the reply. Routine observations stay in tool results. Creating an address stores the image; sending happens through the chat reply. If acting as a subagent, return the address to the parent agent for its reply.',
+    ...(cursorStyle === 'highlight' ? [
+      'Your stationary pointer appears as a small red arrow pointing up-left, with a solid black outline and blue glow. Only its upper-left tip marks the click position. Click the center of the visible target directly in screenshot pixels; the arrow body or glow can overlap an icon even when the tip is outside it.',
+    ] : []),
+  ].join('\n')
+}
+
+export function registerComputer(ctx: Context, requestTimeoutMs?: number) {
+  const settingsOf = (agent?: object) => ctx.routing.get(agentRoutingSubject(agent) ?? {}, 'livingfairy')
   const report = (error: unknown) => ctx.logger.warn('Desktop cleanup failed: %s', error)
   const turns = new DesktopTurns(
-    (key, signal, onStop) => DesktopCell.open({
+    settingsOf,
+    ({ key, settings: { mode, cursorStyle } }, signal, onStop) => DesktopCell.open({
       mode,
       cursorStyle,
-      requestTimeoutMs: config.requestTimeoutMs,
+      requestTimeoutMs,
       enableWrites: true,
       acceptDefaultApproval: true,
       onStop,
@@ -103,16 +101,11 @@ export function apply(ctx: Context, config: ComputerConfig = {}) {
   ctx.on('chatluna/session-end', ({ agent }) => turns.end(agent))
   ctx.effect(() => () => turns.dispose(), 'livingfairy:computer')
 
+  ctx.tools.filter({ accepts: (name, agent) => name !== 'computer_run' || settingsOf(agent).computerUse })
   ctx.tools.define({
     name: 'computer_run',
-    description: [
-      'Run JavaScript for local computer interaction. Bindings persist across calls in this turn. Use nodeRepl.write(value) for text output.',
-      ...guidance[mode],
-      'Each screenshot has a numbered storage:// address immediately before its image. To share it, use that exact address in your normal ChatLuna reply: <message><img src="storage://returned-id"/></message>. Capture again for a current screenshot; reuse the address for an earlier one. Send selected screenshots when requested or useful to the reply. Routine observations stay in tool results. Creating an address stores the image; sending happens through the chat reply. If acting as a subagent, return the address to the parent agent for its reply.',
-      ...(cursorStyle === 'highlight' ? [
-        'Your stationary pointer appears as a small red arrow pointing up-left, with a solid black outline and blue glow. Only its upper-left tip marks the click position. Click the center of the visible target directly in screenshot pixels; the arrow body or glow can overlap an icon even when the tip is outside it.',
-      ] : []),
-    ].join('\n'),
+    description: summary,
+    describe: agent => describeComputer(turns.settingsOf(agent)),
     args: ToolSchema.args({ code: ToolSchema.string().required().description('JavaScript desktop cell') }),
     traits: { effect: 'exec', parallel: false, background: false, cancel: 'settle' },
     permission: () => ({ name: 'tool:computer_run', risk: 'dangerous' }),

@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { apply } from '../lib/computer/index.js'
+import { registerComputer } from '../lib/computer/index.js'
 import { DesktopCell } from '@lunacua/core/runtime'
 
 function fixture(t, open, config = {}, store = async buffer => ({ id: 'screenshot', size: buffer.length })) {
   const hooks = new Map(), tools = []
   let dispose
   t.mock.method(DesktopCell, 'open', open)
-  apply({
+  registerComputer({
     logger: { warn: (...args) => assert.fail(args.join(' ')) },
     on: (name, hook) => hooks.set(name, hook),
-    tools: { define: tool => tools.push(tool) },
+    tools: { define: tool => tools.push(tool), filter() {} },
+    routing: { get: () => ({ computerUse: true, mode: 'desktop', cursorStyle: 'highlight', ...config }) },
     chatluna_storage: { createTempFile: store },
     effect: setup => { dispose = setup() },
-  }, config)
+  })
   assert.deepEqual(tools.map(t => t.name), ['computer_run'])
   t.after(() => dispose())
   const tool = tools[0]
@@ -27,18 +28,21 @@ function fixture(t, open, config = {}, store = async buffer => ({ id: 'screensho
 
 for (const mode of ['window', 'desktop']) {
   test(mode + ' exposes only its own instructions and forwards its mode to the cell', async t => {
+    const configOverride = mode === 'desktop' ? {} : { mode, cursorStyle: 'hidden' }
     const f = fixture(t, async config => {
       assert.equal(config.mode, mode)
       assert.equal(config.cursorStyle, mode === 'desktop' ? 'highlight' : 'hidden')
       return { async run() { return {content:[]} }, async close() {} }
-    }, mode === 'desktop' ? {} : {mode, cursorStyle: 'hidden'})
+    }, configOverride)
     const [visible, hidden] = mode === 'window'
       ? [/computer\.apps\(\)/, /desktop\.get_screenshot/]
       : [/desktop\.get_screenshot/, /computer\.(?:apps|windows)/]
-    assert.match(f.tool.description, visible)
-    assert.doesNotMatch(f.tool.description, hidden)
-    assert.equal(f.tool.description.includes('small red arrow'), mode === 'desktop')
     await f.begin(1)
+    Object.assign(configOverride, { mode: mode === 'desktop' ? 'window' : 'desktop' })
+    const description = f.tool.describe(f.agent)
+    assert.match(description, visible)
+    assert.doesNotMatch(description, hidden)
+    assert.equal(description.includes('small red arrow'), mode === 'desktop')
     await f.run(1, 'show(1)')
   })
 }
@@ -137,6 +141,29 @@ test('same turn serializes; competitors receive desktop_busy through the end of 
   await failed
   await f.run(1, 'after close', other)
   assert.deepEqual(log, ['first', 'second', 'after close'])
+})
+
+test('closing access while an approved cell is queued prevents its desktop input', async t => {
+  const settings = { computerUse: true }
+  const started = Promise.withResolvers(), release = Promise.withResolvers(), calls = []
+  const f = fixture(t, async () => ({
+    async run(code) {
+      calls.push(code)
+      started.resolve()
+      await release.promise
+      return { content: [] }
+    },
+    async close() {},
+  }), settings)
+  await f.begin(1)
+  const first = f.run(1, 'first')
+  await started.promise
+  const queued = f.run(1, 'queued')
+  settings.computerUse = false
+  release.resolve()
+  await first
+  await assert.rejects(queued, /disabled for this conversation/)
+  assert.deepEqual(calls, ['first'])
 })
 
 test('cleanup failure is reported without blocking the next desktop owner', async t => {

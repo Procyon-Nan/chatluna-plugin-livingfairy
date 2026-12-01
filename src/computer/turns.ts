@@ -1,9 +1,11 @@
 import type { DesktopCell } from '@lunacua/core/runtime'
+import type { ComputerSettings } from './routing.js'
 
 interface Turn {
   agent: object
   key: string
   signal: AbortSignal
+  settings: ComputerSettings
   stopped?: Error
 }
 
@@ -23,13 +25,18 @@ export class DesktopTurns {
   private disposed = false
 
   constructor(
-    private readonly open: (key: string, signal: AbortSignal, onStop: (phase: 'expired' | 'interrupted') => void) => Promise<DesktopCell>,
+    private readonly resolveSettings: (agent?: object) => ComputerSettings,
+    private readonly open: (turn: Turn, signal: AbortSignal, onStop: (phase: 'expired' | 'interrupted') => void) => Promise<DesktopCell>,
     private readonly report: (error: unknown) => void,
   ) {}
 
+  settingsOf(agent?: object) {
+    return (agent && this.turns.get(agent)?.settings) ?? this.resolveSettings(agent)
+  }
+
   begin(agent: object, key: string, signal: AbortSignal): Promise<void> | undefined {
     const previous = this.end(agent) ?? (this.owner?.turn.agent === agent ? this.owner.closing : undefined)
-    if (!this.disposed) this.turns.set(agent, { agent, key, signal })
+    if (!this.disposed) this.turns.set(agent, { agent, key, signal, settings: this.resolveSettings(agent) })
     return previous
   }
 
@@ -60,6 +67,7 @@ export class DesktopTurns {
     const result = owner.tail.then(async () => {
       const runtime = await cell
       controller.signal.throwIfAborted()
+      this.checkEnabled(turn.agent)
       try {
         const value = await runtime.run(code, controller.signal)
         controller.signal.throwIfAborted()
@@ -84,10 +92,15 @@ export class DesktopTurns {
     if (this.owner) return this.release(this.owner)
   }
 
+  private checkEnabled(agent: object) {
+    if (!this.resolveSettings(agent).computerUse) throw new Error('Computer use is disabled for this conversation')
+  }
+
   private acquire(turn: Turn): Owner {
+    this.checkEnabled(turn.agent)
     const controller = new AbortController()
     const abort = () => { this.end(turn.agent, turn.key)?.catch(this.report) }
-    const cell = this.open(turn.key, controller.signal, phase => {
+    const cell = this.open(turn, controller.signal, phase => {
       if (phase === 'expired') return abort()
       turn.stopped = new Error('Computer Use was stopped by the user with Escape; do not retry in this turn')
       if (this.owner?.turn === turn) this.release(this.owner).catch(this.report)

@@ -35,12 +35,13 @@ LivingFairy 是 ChatLuna v2 的电脑操作与宠物插件，npm 包名为 `chat
 
 ```text
 livingfairy/
-├── src/index.ts         # Cordis 插件入口与总开关
+├── src/index.ts         # Cordis 插件入口与实例级超时配置
 ├── src/computer/
 │   ├── index.ts         # ChatLuna 工具、模式说明、授权、截图与回合事件
+│   ├── routing.ts       # 对话能力设置与旧实例配置迁移
 │   └── turns.ts         # 按回合分配脚本会话、串行执行和清理
 ├── scripts/clean.mjs    # 清理服务端构建产物
-├── tests/plugin.test.mjs # 通过包入口验证插件加载和卸载
+├── tests/plugin.test.mjs # 验证插件加载、会话工具可见性与配置迁移
 ├── tests/computer-turn.test.mjs # 检查回合隔离、中断和截图输出
 ├── package.json         # 包入口、依赖、开发脚本与 npm 发布配置
 ├── tsconfig.json        # 服务端 TypeScript 编译与声明输出配置

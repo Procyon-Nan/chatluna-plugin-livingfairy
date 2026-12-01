@@ -1,20 +1,21 @@
-import * as ComputerUse from './computer/index.js'
+import { registerComputer } from './computer/index.js'
+import { registerSettings } from './computer/routing.js'
 import type { Context } from 'cordis'
 import Schema from 'schemastery'
 
 export const name = 'livingfairy'
-export const inject = ['chatluna'] as const
+export const inject = ['chatluna', 'routing', 'tools', 'permissions', 'chatluna_storage'] as const
 
 export const Config = Schema.object({
-    computerUse: Schema.boolean()
-        .default(true)
-        .description('让 bot 操作这台电脑：读窗口、点击、输入和截图。'),
-    computer: ComputerUse.Config
+    computer: Schema.object({
+        requestTimeoutMs: Schema.natural().description('单次 helper 协议请求的超时，单位毫秒。')
+    })
 })
 
 export type Config = ReturnType<typeof Config>
 
 export function apply(ctx: Context, config: Config) {
-    if (config.computerUse) ctx.plugin(ComputerUse, config.computer)
+    registerSettings(ctx, config)
+    registerComputer(ctx, config.computer.requestTimeoutMs)
     ctx.logger.info('LivingFairy 已加载')
 }

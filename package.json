@@ -42,6 +42,7 @@
     "peerDependencies": {
         "@chatluna/agent": "^2.0.0-alpha.0",
         "@chatluna/message": "^2.0.0-alpha.0",
+        "@chatluna/routing": "^2.0.0-alpha.0",
         "@chatluna/schema": "^2.0.0-alpha.0",
         "@chatluna/storage-files": "^2.0.0-alpha.0",
         "@chatluna/tool": "^2.0.0-alpha.0",

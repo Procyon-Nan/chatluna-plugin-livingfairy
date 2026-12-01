@@ -4,23 +4,17 @@ LivingFairy 是 LivingSystem 的 ChatLuna v2 插件，包名为 `chatluna-plugin
 
 ## 配置
 
-| 键 | 用途 |
-| --- | --- |
-| `computerUse` | 默认开启；关闭后不注册 `computer_run`。 |
-| `computer.mode` | Windows 操作模式。默认 `desktop`：按整桌面截图操作，包括桌面图标、开始菜单和任务栏。选 `window`：先从应用目录匹配目标，有窗口就使用，没有就启动并刷新目录。 |
-| `computer.cursorStyle` | 截图中的光标：`highlight`（默认）在指针热点绘制带黑边和蓝色泛光的红箭头，`system` 显示系统光标，`hidden` 隐藏光标。 |
-| `computer.requestTimeoutMs` | 指定单次 helper 请求的超时，单位毫秒。 |
+在「对话设置 → 能力 → LivingFairy」编辑全局规则，或选择私聊、群聊等规则覆盖全局设置。例如，要让 bot 只在私聊操作电脑，在全局规则中关闭「启用电脑操作」，在私聊规则中开启。
 
-默认配置支持从桌面双击启动器，再操作弹出的应用。若要按应用和窗口操作，将插件配置设为：
+| 能力设置 | 默认值 | 用途 |
+| --- | --- | --- |
+| 启用电脑操作 | 开启 | 控制当前会话能否使用 `computer_run`，工具调用仍由 ChatLuna 授权。 |
+| Windows 操作模式 | `desktop` | `desktop` 操作整桌面，包括开始菜单和任务栏。`window` 从应用目录选择或启动应用，按窗口操作。 |
+| 截图光标 | `highlight` | `highlight` 在指针热点绘制带黑边和蓝色泛光的红箭头，`system` 显示系统光标，`hidden` 隐藏光标。 |
 
-```yaml
-computer:
-  mode: window
-```
+模式和光标在回合开始时确定。窗口模式的 `win.observe()` 自动返回窗口截图，全桌面模式由脚本显式返回截图。LivingFairy 将截图以文件块传给 ChatLuna，并为 OpenAI 接口设置 `imageDetail: original`。
 
-模式由实例管理员选择。每种模式仍注册同一个 `computer_run`，只提供该模式的接口与操作说明。窗口模式的 `win.observe()` 自动返回窗口截图；全桌面模式由脚本显式返回截图。
-
-开启 `computerUse` 后，ChatLuna 通过 `tool:computer_run` 授权，获准的工具调用可在当前模式内观察、启动应用和发送键鼠输入。LivingFairy 将截图以文件块传给 ChatLuna，并为 OpenAI 接口设置 `imageDetail: original`。
+插件配置页保留 `computer.requestTimeoutMs`，指定单次执行器请求的超时毫秒数。升级时，原插件配置中的 `computerUse`、`computer.mode` 和 `computer.cursorStyle` 自动迁入全局对话规则。
 
 Windows x64 的执行器由 `@lunacua/win32-x64` 可选依赖提供，在首次运行电脑工具时启动。
 
